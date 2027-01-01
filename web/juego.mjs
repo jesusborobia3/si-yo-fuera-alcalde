@@ -27,6 +27,7 @@ export const PROYECTOS = {
 };
 
 // Sucesos inventados: la web debe rotularlos como tales.
+// min y max: habitantes entre los que tiene sentido. Si no están, vale para cualquiera.
 export const SUCESOS = [
   { id: 'riada', texto: 'Una tormenta inunda la parte baja.', respuestas: [
     { texto: 'Reparar y mejorar el drenaje', coste: 0.06, servicios: 3, confianza: 3 },
@@ -34,7 +35,7 @@ export const SUCESOS = [
   { id: 'fabrica', texto: 'Una empresa quiere instalarse si le rebajáis las tasas.', respuestas: [
     { texto: 'Aceptar', coste: 0.03, confianza: 1, paro: -0.9 },
     { texto: 'Rechazar', coste: 0, confianza: -2 }] },
-  { id: 'consultorio', texto: 'El consultorio médico necesita obras.', respuestas: [
+  { id: 'consultorio', max: 20000, texto: 'El consultorio médico necesita obras.', respuestas: [
     { texto: 'Pagarlas desde el Ayuntamiento', coste: 0.04, servicios: 5, confianza: 5 },
     { texto: 'Esperar a que pague otra administración', coste: 0, servicios: -6, confianza: -6 }] },
   { id: 'fondos', texto: 'Sale una subvención si el Ayuntamiento pone una parte.', respuestas: [
@@ -46,18 +47,36 @@ export const SUCESOS = [
   { id: 'caldera', texto: 'La caldera del colegio se rompe en enero.', respuestas: [
     { texto: 'Cambiarla por una nueva', coste: 0.03, servicios: 3, confianza: 3 },
     { texto: 'Alquilar estufas', coste: 0.01, servicios: -4, confianza: -5 }] },
-  { id: 'herencia', texto: 'Una vecina deja al pueblo una casona en ruinas.', respuestas: [
+  { id: 'herencia', max: 50000, texto: 'Una vecina deja al Ayuntamiento una casona en ruinas.', respuestas: [
     { texto: 'Rehabilitarla como biblioteca', coste: 0.05, servicios: 8, confianza: 4 },
     { texto: 'Venderla', coste: -0.04, confianza: -3 }] },
   { id: 'plantilla', texto: 'La plantilla municipal pide refuerzos.', respuestas: [
     { texto: 'Contratar', coste: 0.04, servicios: 6, paro: -0.2 },
     { texto: 'Que aguanten otro año', coste: 0, servicios: -5, confianza: -1 }] },
+  { id: 'tienda', max: 2000, texto: 'Cierra la única tienda del pueblo.', respuestas: [
+    { texto: 'Abrir una en un local municipal', coste: 0.03, servicios: 5, confianza: 4, paro: -0.2 },
+    { texto: 'Organizar un autobús al súper', coste: 0.01, servicios: 0, confianza: -2 }] },
+  { id: 'escuela', max: 3000, texto: 'Si no llegan dos niños más, cierra la escuela.', respuestas: [
+    { texto: 'Ofrecer casa barata a familias nuevas', coste: 0.04, servicios: 5, confianza: 5 },
+    { texto: 'Aceptar el cierre', coste: 0, servicios: -7, confianza: -6 }] },
+  { id: 'orquesta', max: 20000, texto: 'La orquesta cancela la víspera de las fiestas.', respuestas: [
+    { texto: 'Pagar otra a precio de oro', coste: 0.02, confianza: 4 },
+    { texto: 'Un altavoz y que pinche un vecino', coste: 0, confianza: -3 }] },
+  { id: 'aparcar', min: 15000, texto: 'No hay quien aparque en el centro.', respuestas: [
+    { texto: 'Hacer un aparcamiento a las afueras', coste: 0.05, servicios: 6, confianza: 2 },
+    { texto: 'Poner zona azul', coste: -0.02, servicios: 1, confianza: -6 }] },
+  { id: 'pisos', min: 20000, texto: 'Los pisos turísticos llenan un barrio y sus vecinos protestan.', respuestas: [
+    { texto: 'Limitar las licencias', coste: 0.01, servicios: 2, confianza: 3, paro: 0.2 },
+    { texto: 'Dejarlo como está', coste: 0, confianza: -5, paro: -0.2 }] },
+  { id: 'autobus', min: 30000, texto: 'Se averían tres autobuses urbanos la misma semana.', respuestas: [
+    { texto: 'Comprar nuevos', coste: 0.05, servicios: 7, confianza: 3 },
+    { texto: 'Quitar frecuencias hasta arreglarlos', coste: 0.01, servicios: -6, confianza: -5 }] },
 ];
 
 const entre = (v, min = 0, max = 100) => Math.min(max, Math.max(min, v));
 
 // Generador determinista: la misma semilla da los mismos sucesos.
-export function barajar(semilla) {
+export function barajar(semilla, habitantes = 10000) {
   let s = semilla >>> 0;
   const azar = () => {
     s = (s + 0x6D2B79F5) >>> 0;
@@ -66,7 +85,7 @@ export function barajar(semilla) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const orden = SUCESOS.map((_, i) => i);
+  const orden = SUCESOS.flatMap((s, i) => (habitantes >= (s.min ?? 0) && habitantes <= (s.max ?? Infinity) ? [i] : []));
   for (let i = orden.length - 1; i > 0; i--) {
     const j = Math.floor(azar() * (i + 1));
     [orden[i], orden[j]] = [orden[j], orden[i]];
@@ -87,7 +106,7 @@ export function iniciar(municipio, mediana, semilla = 2027) {
   const paro = cifra('paro');
   return {
     turno: 0, ingresos, ibi: 1, deuda, paro, paroInicial: paro, estimadas,
-    servicios: 50, confianza: 50, sucesos: barajar(semilla), historia: [],
+    servicios: 50, confianza: 50, sucesos: barajar(semilla, municipio.hab), historia: [],
   };
 }
 
@@ -114,7 +133,7 @@ export function jugar(e, { ibi, proyecto, respuesta }) {
   const deuda = Math.max(0, e.deuda - balance);
   const paro = Math.max(0, e.paro + p.paro + (r.paro ?? 0));
   const servicios = entre(e.servicios - 2 + p.servicios + (r.servicios ?? 0));
-  let confianza = e.confianza - 4 + i.confianza + p.confianza + (r.confianza ?? 0);
+  let confianza = e.confianza - 2 + i.confianza + p.confianza + (r.confianza ?? 0);
   confianza += (servicios - 50) / 10 - (paro - e.paro) * 5;
   if (deuda > DEUDA_TOPE * e.ingresos) confianza -= 10;
   else if (deuda > e.deuda) confianza -= ((deuda - e.deuda) / e.ingresos) * 100;

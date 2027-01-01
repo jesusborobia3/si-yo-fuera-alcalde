@@ -98,3 +98,37 @@ test('los 8.132 municipios se pueden jugar sin valores rotos', () => {
     assert.ok(e.ingresos > 0, m.id);
   }
 });
+
+test('cada municipio tiene sucesos de su tamaño', () => {
+  for (const hab of [40, 2500, 18000, 25000, 3e6]) for (let s = 0; s < 100; s++) {
+    const e = J.iniciar({ ...tipico, hab }, tipico, s);
+    assert.equal(new Set(e.sucesos).size, J.TURNOS);
+    for (const i of e.sucesos) assert.ok(hab >= (J.SUCESOS[i].min ?? 0) && hab <= (J.SUCESOS[i].max ?? Infinity));
+  }
+});
+
+test('jugando al azar se gana a veces, y con cabeza casi siempre se puede', () => {
+  let azar = 0, n = 0, posible = 0;
+  const muestra = todos.filter((_, i) => i % 40 === 0);
+  let x = 1; const rnd = (k) => { x = (x * 48271) % 2147483647; return x % k; };
+  for (const m of muestra) {
+    const fin = mandato(J.iniciar(m, mediana(m), rnd(1e6)), (e) => {
+      const libres = Object.keys(J.PROYECTOS).filter((k) => J.permitido(e, k));
+      return { ibi: Object.keys(J.IBI)[rnd(3)], proyecto: libres[rnd(libres.length)], respuesta: rnd(2) };
+    });
+    n++; if (J.resultado(fin).reelegido) azar++;
+    // Con cabeza: cada año, lo que mejor deja la suma de confianza y cuentas.
+    const bien = mandato(J.iniciar(m, mediana(m), rnd(1e6)), (e) => {
+      let mejor = null, v = -1e9;
+      for (const d of politicas()) if (J.permitido(e, d.proyecto)) {
+        const f = J.jugar(e, d), w = f.confianza + 0.5 * f.servicios - (J.intervenido(f) ? 100 : 0) - 20 * (f.deuda / f.ingresos);
+        if (w > v) { v = w; mejor = d; }
+      }
+      return { ...mejor };
+    });
+    if (J.resultado(bien).reelegido) posible++;
+  }
+  console.log('al azar', (100 * azar / n).toFixed(0), '% · con cabeza', (100 * posible / n).toFixed(0), '%');
+  assert.ok(azar / n > 0.1 && azar / n < 0.45);
+  assert.ok(posible / n > 0.85);
+});
