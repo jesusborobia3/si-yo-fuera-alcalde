@@ -4,6 +4,7 @@ Juego de navegador: eliges tu municipio, partes de sus cifras reales y haces un 
 
     python3 build.py                 # regenera web/datos/ desde fuentes/municipios.csv
     python3 -m unittest -q
+    node --test test_juego.mjs       # motor del juego (web/juego.mjs)
     python3 contraste.py deuda.xlsx  # contrasta la deuda con el XLSX de Hacienda
 
 ## Datos
